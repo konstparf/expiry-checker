@@ -188,15 +188,14 @@
   }
 
   .chips {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     margin-top: 12px;
   }
 
   .chip {
-    flex: 1 1 auto;
-    padding: 0 12px;
+    padding: 0 8px;
     font-size: 15px;
     font-weight: 500;
   }
