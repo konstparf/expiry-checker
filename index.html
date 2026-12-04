@@ -187,17 +187,94 @@
     outline-offset: 2px;
   }
 
-  .chips {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+  /* Мини-календарь: текущий месяц и прокрутка назад */
+  .cal {
     margin-top: 12px;
+    padding: 8px 8px 10px;
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 14px;
   }
 
-  .chip {
-    padding: 0 8px;
+  .cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .cal-title {
     font-size: 15px;
-    font-weight: 500;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  .cal-nav {
+    width: 44px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
+    background: var(--card);
+  }
+
+  .cal-nav:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .cal-week,
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .cal-week {
+    margin-bottom: 2px;
+  }
+
+  .cal-week span {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .cal-day {
+    min-height: 42px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 10px;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cal-day:hover:not(:disabled) {
+    background: var(--card);
+  }
+
+  .cal-day.is-today {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .cal-day.is-active {
+    background: var(--accent);
+    color: #ffffff;
+    box-shadow: none;
+  }
+
+  .cal-day:disabled {
+    opacity: 0.28;
+    cursor: default;
+  }
+
+  .cal-blank {
+    visibility: hidden;
   }
 
   .stepper {
@@ -213,7 +290,7 @@
 
   .presets {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
     margin-top: 12px;
   }
@@ -224,8 +301,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Активная быстрая дата и активный пресет */
-  .chip.is-active,
+  /* Активный пресет */
   .preset.is-active {
     background: var(--accent);
     border-color: var(--accent);
@@ -342,13 +418,16 @@
   <section class="card">
     <label class="label" for="made">Дата изготовления</label>
     <input id="made" type="date">
-    <div class="chips" id="chips" role="group" aria-label="Быстрый выбор даты">
-      <button type="button" class="chip" data-offset="0">Сегодня</button>
-      <button type="button" class="chip" data-offset="1">Вчера</button>
-      <button type="button" class="chip" data-offset="2">−2 дн</button>
-      <button type="button" class="chip" data-offset="3">−3 дн</button>
-      <button type="button" class="chip" data-offset="5">−5 дн</button>
-      <button type="button" class="chip" data-offset="7">−7 дн</button>
+    <div class="cal" id="cal" role="group" aria-label="Календарь: дата изготовления">
+      <div class="cal-head">
+        <button type="button" class="cal-nav" id="calPrev" aria-label="Предыдущий месяц">‹</button>
+        <span class="cal-title" id="calTitle"></span>
+        <button type="button" class="cal-nav" id="calNext" aria-label="Следующий месяц">›</button>
+      </div>
+      <div class="cal-week" aria-hidden="true">
+        <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
     </div>
   </section>
 
@@ -376,7 +455,9 @@
   'use strict';
 
   var KEY = 'expiry-checker-v1';
-  var PRESETS = [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90, 120, 180, 270, 365];
+  var PRESETS = [5, 7, 10, 14, 15, 21, 30, 45, 60, 90];
+  var MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
   // --- Даты: только локальные полуночи, без UTC и миллисекундных прибавлений ---
   function today() {
@@ -429,7 +510,10 @@
   var dateInput = document.getElementById('made');
   var daysInput = document.getElementById('days');
   var presetsBox = document.getElementById('presets');
-  var chipsBox = document.getElementById('chips');
+  var calTitle = document.getElementById('calTitle');
+  var calGrid = document.getElementById('calGrid');
+  var calPrev = document.getElementById('calPrev');
+  var calNext = document.getElementById('calNext');
   var resultBox = document.getElementById('result');
   var mainEl = document.getElementById('resultMain');
   var subEl = document.getElementById('resultSub');
@@ -446,22 +530,70 @@
     presetsBox.appendChild(b);
   });
 
-  // Подсветка активного чипа даты и активного пресета
-  function highlight(made, days) {
-    var now = today();
+  // Показанный месяц календаря (первое число); по умолчанию — текущий
+  var calView = new Date(today().getFullYear(), today().getMonth(), 1);
 
-    chipsBox.querySelectorAll('.chip').forEach(function (el) {
-      var off = Number(el.dataset.offset);
-      var on = !!made && toISO(made) === toISO(addDays(now, -off));
-      el.classList.toggle('is-active', on);
-      el.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-
+  // Подсветка активного пресета срока
+  function highlight(days) {
     presetsBox.querySelectorAll('.preset').forEach(function (el) {
       var on = days !== null && Number(el.dataset.days) === days;
       el.classList.toggle('is-active', on);
       el.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+  }
+
+  // Календарь: дни показанного месяца, выбор даты изготовления
+  function renderCalendar(made) {
+    var now = today();
+    var year = calView.getFullYear();
+    var month = calView.getMonth();
+    var monthStart = new Date(year, month, 1);
+
+    calTitle.textContent = MONTHS[month] + ' ' + year;
+    // В будущее не уходим: дальше текущего месяца стрелка неактивна
+    calNext.disabled = monthStart.getTime() >= new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+    var frag = document.createDocumentFragment();
+    var lead = (monthStart.getDay() + 6) % 7; // Пн — первый столбец
+    for (var i = 0; i < lead; i++) {
+      var blank = document.createElement('span');
+      blank.className = 'cal-blank';
+      frag.appendChild(blank);
+    }
+
+    var total = new Date(year, month + 1, 0).getDate();
+    var todayISO = toISO(now);
+    var madeISO = made ? toISO(made) : '';
+
+    for (var d = 1; d <= total; d++) {
+      var date = new Date(year, month, d);
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cal-day';
+      b.textContent = String(d);
+      b.dataset.iso = toISO(date);
+      b.setAttribute('aria-label', fmt(date));
+      if (date.getTime() > now.getTime()) b.disabled = true; // будущие даты не выбираем
+      if (b.dataset.iso === todayISO) b.classList.add('is-today');
+      if (b.dataset.iso === madeISO) {
+        b.classList.add('is-active');
+        b.setAttribute('aria-pressed', 'true');
+      } else {
+        b.setAttribute('aria-pressed', 'false');
+      }
+      frag.appendChild(b);
+    }
+
+    calGrid.textContent = '';
+    calGrid.appendChild(frag);
+  }
+
+  // Если выбранная дата в другом месяце — перелистываем календарь туда
+  function syncCalendar(date) {
+    var target = date || today();
+    if (target.getFullYear() !== calView.getFullYear() || target.getMonth() !== calView.getMonth()) {
+      calView = new Date(target.getFullYear(), target.getMonth(), 1);
+    }
   }
 
   // Главный пересчёт: вызывается на каждый ввод
@@ -471,7 +603,8 @@
     var num = raw === '' ? NaN : Number(raw);
     var daysOk = Number.isInteger(num) && num >= 1 && num <= 3650;
 
-    highlight(made, daysOk ? num : null);
+    highlight(daysOk ? num : null);
+    renderCalendar(made);
 
     if (!made || !daysOk) {
       resultBox.dataset.state = 'empty';
@@ -519,7 +652,13 @@
   }
 
   // --- Обработчики ---
-  dateInput.addEventListener('input', function () { render(); save(); });
+  // Календарь следует за датой только при её изменении, а не при каждом пересчёте,
+  // иначе листание месяцев сбрасывалось бы при вводе срока
+  dateInput.addEventListener('input', function () {
+    syncCalendar(fromISO(dateInput.value));
+    render();
+    save();
+  });
   daysInput.addEventListener('input', function () { render(); save(); });
 
   // По уходу из поля приводим число в диапазон 1–3650
@@ -537,13 +676,28 @@
     save();
   });
 
-  chipsBox.addEventListener('click', function (e) {
-    var chip = e.target.closest('.chip');
-    if (!chip) return;
-    var off = Number(chip.dataset.offset);
-    dateInput.value = toISO(addDays(today(), -off));
+  // Выбор дня в календаре
+  calGrid.addEventListener('click', function (e) {
+    var day = e.target.closest('.cal-day');
+    if (!day || day.disabled) return;
+    dateInput.value = day.dataset.iso;
     render();
     save();
+    // Показываем ответ сразу: подкручиваем к блоку результата, если он ниже экрана
+    resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  // Листание месяцев: назад — без ограничений, вперёд — только до текущего
+  calPrev.addEventListener('click', function () {
+    calView = new Date(calView.getFullYear(), calView.getMonth() - 1, 1);
+    renderCalendar(fromISO(dateInput.value));
+  });
+
+  calNext.addEventListener('click', function () {
+    var now = today();
+    if (calView.getTime() >= new Date(now.getFullYear(), now.getMonth(), 1).getTime()) return;
+    calView = new Date(calView.getFullYear(), calView.getMonth() + 1, 1);
+    renderCalendar(fromISO(dateInput.value));
   });
 
   presetsBox.addEventListener('click', function (e) {
@@ -552,6 +706,7 @@
     daysInput.value = p.dataset.days;
     render();
     save();
+    resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 
   function step(delta) {
@@ -569,6 +724,7 @@
   document.getElementById('reset').addEventListener('click', function () {
     dateInput.value = toISO(today());
     daysInput.value = '';
+    syncCalendar(today());
     render();
     save();
   });
@@ -594,6 +750,7 @@
       }
     } catch (e) { /* повреждённые данные игнорируем */ }
 
+    syncCalendar(fromISO(dateInput.value));
     render();
   })();
 
