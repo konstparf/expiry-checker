@@ -1,7 +1,7 @@
 // Service worker приложения «Срок годности».
 // Только свои файлы, без внешних URL и importScripts.
 
-const CACHE = 'expiry-v2';
+const CACHE = 'expiry-v3';
 const PRECACHE = [
   './',
   './index.html',
