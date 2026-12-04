@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Срок годности</title>
+<meta name="description" content="Калькулятор последнего дня, когда продукт ещё годен">
+<meta name="theme-color" content="#f2f3f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0e11" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Срок годности">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<style>
+  /* Цветовые токены: светлая тема */
+  :root {
+    color-scheme: light dark;
+    --bg: #f2f3f5;
+    --card: #ffffff;
+    --field: #f7f8fa;
+    --text: #101214;
+    --muted: #6b7280;
+    --line: #e3e6ea;
+    --accent: #2563eb;
+    --ok-bg: #e9f7ef;
+    --ok-line: #bfe6cd;
+    --ok-ink: #11643f;
+    --warn-bg: #fff4e0;
+    --warn-line: #f5d9a8;
+    --warn-ink: #8a4b00;
+    --bad-bg: #fdeaea;
+    --bad-line: #f4c3c3;
+    --bad-ink: #a31515;
+  }
+
+  /* Тёмная тема */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0e11;
+      --card: #161a1f;
+      --field: #1d2229;
+      --text: #eef0f3;
+      --muted: #98a0aa;
+      --line: #262c34;
+      --accent: #2563eb;
+      --ok-bg: #0f2a1d;
+      --ok-line: #1e4a34;
+      --ok-ink: #6ee7a8;
+      --warn-bg: #2c2110;
+      --warn-line: #4a3818;
+      --warn-ink: #f5c26b;
+      --bad-bg: #2e1616;
+      --bad-line: #4d2424;
+      --bad-ink: #ff9090;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Мобильная колонка с учётом «челки» и нижнего жеста */
+  .app {
+    max-width: 480px;
+    margin: 0 auto;
+    padding:
+      max(16px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      calc(24px + env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .head { padding: 4px 2px 6px; }
+
+  .head h1 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .lead {
+    margin: 6px 0 0;
+    font-size: 14px;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+  }
+
+  .label {
+    display: block;
+    margin: 2px 2px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  input {
+    font-family: inherit;
+    color: var(--text);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+
+  input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-color: transparent;
+  }
+
+  input::placeholder {
+    color: var(--muted);
+    opacity: 0.45;
+  }
+
+  input[type="date"] {
+    width: 100%;
+    min-height: 52px;
+    padding: 0 12px;
+    font-size: 16px;
+  }
+
+  input[type="number"] {
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 6px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  /* Убираем родные стрелки у числового поля — шаг задаёт наш степпер */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* Базовый вид кнопок: крупные цели, без задержки тапа */
+  button {
+    font: inherit;
+    color: inherit;
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    min-height: 48px;
+    padding: 0 12px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
+  }
+
+  button:active { transform: scale(0.98); }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .chip {
+    flex: 1 1 auto;
+    padding: 0 12px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .stepper {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) 56px;
+    gap: 8px;
+  }
+
+  .step {
+    font-size: 24px;
+    font-weight: 600;
+  }
+
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .preset {
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Активная быстрая дата и активный пресет */
+  .chip.is-active,
+  .preset.is-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+
+  .result {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 18px 16px;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .result-main {
+    margin: 0;
+    font-size: clamp(28px, 7.4vw, 32px);
+    font-weight: 700;
+    line-height: 1.22;
+    letter-spacing: -0.015em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .result-sub {
+    margin: 8px 0 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .result-meta {
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Пустое состояние — спокойная подсказка вместо ошибки */
+  .result[data-state="empty"] .result-main {
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+
+  .result[data-state="ok"] {
+    background: var(--ok-bg);
+    border-color: var(--ok-line);
+  }
+
+  .result[data-state="ok"] .result-main,
+  .result[data-state="ok"] .result-sub {
+    color: var(--ok-ink);
+  }
+
+  .result[data-state="ok"] .result-meta {
+    color: var(--ok-ink);
+    opacity: 0.7;
+  }
+
+  .result[data-state="warn"] {
+    background: var(--warn-bg);
+    border-color: var(--warn-line);
+  }
+
+  .result[data-state="warn"] .result-main,
+  .result[data-state="warn"] .result-sub {
+    color: var(--warn-ink);
+  }
+
+  .result[data-state="warn"] .result-meta {
+    color: var(--warn-ink);
+    opacity: 0.7;
+  }
+
+  .result[data-state="bad"] {
+    background: var(--bad-bg);
+    border-color: var(--bad-line);
+  }
+
+  .result[data-state="bad"] .result-main,
+  .result[data-state="bad"] .result-sub {
+    color: var(--bad-ink);
+  }
+
+  .result[data-state="bad"] .result-meta {
+    color: var(--bad-ink);
+    opacity: 0.7;
+  }
+
+  .reset {
+    width: 100%;
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  [hidden] { display: none !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="head">
+    <h1>Срок годности</h1>
+    <p class="lead">Последний день, когда продукт ещё годен</p>
+  </header>
+
+  <section class="card">
+    <label class="label" for="made">Дата изготовления</label>
+    <input id="made" type="date">
+    <div class="chips" id="chips" role="group" aria-label="Быстрый выбор даты">
+      <button type="button" class="chip" data-offset="0">Сегодня</button>
+      <button type="button" class="chip" data-offset="1">Вчера</button>
+      <button type="button" class="chip" data-offset="2">−2 дн</button>
+      <button type="button" class="chip" data-offset="3">−3 дн</button>
+      <button type="button" class="chip" data-offset="5">−5 дн</button>
+      <button type="button" class="chip" data-offset="7">−7 дн</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <label class="label" for="days">Срок годности, дней</label>
+    <div class="stepper">
+      <button type="button" class="step" id="minus" aria-label="Уменьшить срок на один день">−</button>
+      <input id="days" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="3650" step="1" placeholder="—" enterkeyhint="done">
+      <button type="button" class="step" id="plus" aria-label="Увеличить срок на один день">+</button>
+    </div>
+    <div class="presets" id="presets" role="group" aria-label="Готовые сроки"></div>
+  </section>
+
+  <section class="result" id="result" data-state="empty" aria-live="polite" aria-atomic="true">
+    <p class="result-main" id="resultMain">Введите дату и срок годности</p>
+    <p class="result-sub" id="resultSub" hidden></p>
+    <p class="result-meta" id="resultMeta" hidden></p>
+  </section>
+
+  <button type="button" class="reset" id="reset">Сбросить</button>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'expiry-checker-v1';
+  var PRESETS = [1, 2, 3, 5, 7, 10, 14, 21, 30, 45, 60, 90, 120, 180, 270, 365];
+
+  // --- Даты: только локальные полуночи, без UTC и миллисекундных прибавлений ---
+  function today() {
+    var n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  }
+
+  function addDays(d, n) {
+    var r = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    r.setDate(r.getDate() + n); // setDate сам переносит месяц/год и учитывает високосный год
+    return r;
+  }
+
+  // Разница в целых днях; Math.round гасит час расхождения при переходе на летнее время
+  function diffDays(a, b) {
+    return Math.round((a.getTime() - b.getTime()) / 86400000);
+  }
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function toISO(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
+  // Разбор yyyy-mm-dd вручную, чтобы не уехать в UTC
+  function fromISO(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+    var p = s.split('-').map(Number);
+    var d = new Date(p[0], p[1] - 1, p[2]);
+    if (d.getFullYear() !== p[0] || d.getMonth() !== p[1] - 1 || d.getDate() !== p[2]) return null;
+    return d;
+  }
+
+  function fmt(d) {
+    return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + d.getFullYear();
+  }
+
+  // Русские формы: 1 день / 2 дня / 5 дней
+  function plural(n, one, few, many) {
+    var a = Math.abs(n) % 100;
+    var b = a % 10;
+    if (a > 10 && a < 20) return many;
+    if (b > 1 && b < 5) return few;
+    if (b === 1) return one;
+    return many;
+  }
+
+  var dateInput = document.getElementById('made');
+  var daysInput = document.getElementById('days');
+  var presetsBox = document.getElementById('presets');
+  var chipsBox = document.getElementById('chips');
+  var resultBox = document.getElementById('result');
+  var mainEl = document.getElementById('resultMain');
+  var subEl = document.getElementById('resultSub');
+  var metaEl = document.getElementById('resultMeta');
+
+  // Кнопки-пресеты сроков
+  PRESETS.forEach(function (n) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'preset';
+    b.textContent = String(n);
+    b.dataset.days = String(n);
+    b.setAttribute('aria-pressed', 'false');
+    presetsBox.appendChild(b);
+  });
+
+  // Подсветка активного чипа даты и активного пресета
+  function highlight(made, days) {
+    var now = today();
+
+    chipsBox.querySelectorAll('.chip').forEach(function (el) {
+      var off = Number(el.dataset.offset);
+      var on = !!made && toISO(made) === toISO(addDays(now, -off));
+      el.classList.toggle('is-active', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    presetsBox.querySelectorAll('.preset').forEach(function (el) {
+      var on = days !== null && Number(el.dataset.days) === days;
+      el.classList.toggle('is-active', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  // Главный пересчёт: вызывается на каждый ввод
+  function render() {
+    var made = fromISO(dateInput.value);
+    var raw = daysInput.value.trim();
+    var num = raw === '' ? NaN : Number(raw);
+    var daysOk = Number.isInteger(num) && num >= 1 && num <= 3650;
+
+    highlight(made, daysOk ? num : null);
+
+    if (!made || !daysOk) {
+      resultBox.dataset.state = 'empty';
+      mainEl.textContent = 'Введите дату и срок годности';
+      subEl.textContent = '';
+      metaEl.textContent = '';
+      subEl.hidden = true;
+      metaEl.hidden = true;
+      return;
+    }
+
+    // Последний день = дата изготовления + N дней (этот день ещё годен)
+    var last = addDays(made, num);
+    var left = diffDays(last, today());
+
+    resultBox.dataset.state = left > 7 ? 'ok' : (left >= 1 ? 'warn' : 'bad');
+
+    mainEl.textContent = 'Годен до ' + fmt(last) + ' включительно';
+
+    if (left > 1) {
+      subEl.textContent = 'Осталось ' + left + ' ' + plural(left, 'день', 'дня', 'дней');
+    } else if (left === 1) {
+      subEl.textContent = 'Остался 1 день';
+    } else if (left === 0) {
+      subEl.textContent = 'Последний день — сегодня';
+    } else {
+      var over = -left;
+      subEl.textContent = 'Просрочен ' + over + ' ' + plural(over, 'день', 'дня', 'дней') + ' назад';
+    }
+
+    metaEl.textContent = 'Дата изготовления: ' + fmt(made) + ' · Срок: ' + num +
+      ' ' + plural(num, 'день', 'дня', 'дней');
+
+    subEl.hidden = false;
+    metaEl.hidden = false;
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        made: dateInput.value,
+        days: daysInput.value
+      }));
+    } catch (e) { /* приватный режим — просто не сохраняем */ }
+  }
+
+  // --- Обработчики ---
+  dateInput.addEventListener('input', function () { render(); save(); });
+  daysInput.addEventListener('input', function () { render(); save(); });
+
+  // По уходу из поля приводим число в диапазон 1–3650
+  daysInput.addEventListener('change', function () {
+    var raw = daysInput.value.trim();
+    if (raw !== '') {
+      var n = Number(raw);
+      if (!isFinite(n)) {
+        daysInput.value = '';
+      } else {
+        daysInput.value = String(Math.min(3650, Math.max(1, Math.round(n))));
+      }
+    }
+    render();
+    save();
+  });
+
+  chipsBox.addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (!chip) return;
+    var off = Number(chip.dataset.offset);
+    dateInput.value = toISO(addDays(today(), -off));
+    render();
+    save();
+  });
+
+  presetsBox.addEventListener('click', function (e) {
+    var p = e.target.closest('.preset');
+    if (!p) return;
+    daysInput.value = p.dataset.days;
+    render();
+    save();
+  });
+
+  function step(delta) {
+    var cur = parseInt(daysInput.value, 10);
+    var base = isFinite(cur) ? cur : (delta > 0 ? 0 : 2);
+    var next = Math.min(3650, Math.max(1, base + delta));
+    daysInput.value = String(next);
+    render();
+    save();
+  }
+
+  document.getElementById('minus').addEventListener('click', function () { step(-1); });
+  document.getElementById('plus').addEventListener('click', function () { step(1); });
+
+  document.getElementById('reset').addEventListener('click', function () {
+    dateInput.value = toISO(today());
+    daysInput.value = '';
+    render();
+    save();
+  });
+
+  // Если вкладка пролежала до следующего дня — пересчитываем «осталось»
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) render();
+  });
+
+  // --- Старт: сегодняшняя дата и восстановление последнего ввода ---
+  (function init() {
+    dateInput.value = toISO(today());
+
+    try {
+      var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        if (typeof saved.made === 'string' && fromISO(saved.made)) {
+          dateInput.value = saved.made;
+        }
+        if (typeof saved.days === 'string' && /^\d{0,4}$/.test(saved.days)) {
+          daysInput.value = saved.days;
+        }
+      }
+    } catch (e) { /* повреждённые данные игнорируем */ }
+
+    render();
+  })();
+
+  // --- Service worker: офлайн-режим и установка как приложение ---
+  try {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  } catch (e) { /* на file:// регистрация недоступна */ }
+})();
+</script>
+</body>
+</html>
