@@ -275,6 +275,8 @@
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
+    /* Горизонтальный жест оставляем себе (свайп месяцев), вертикальный — прокрутке. */
+    touch-action: pan-y;
   }
 
   .cal-week {
@@ -847,6 +849,7 @@
   var unitsBox = document.getElementById('units');
   var calTitle = document.getElementById('calTitle');
   var calGrid = document.getElementById('calGrid');
+  var calWeek = document.querySelector('.cal-week');
   var calPrev = document.getElementById('calPrev');
   var calNext = document.getElementById('calNext');
   var resultBox = document.getElementById('result');
@@ -961,7 +964,7 @@
     var month = calView.getMonth();
     var monthStart = new Date(year, month, 1);
 
-    calTitle.textContent = MONTHS[month] + ' ' + year;
+    calTitle.textContent = MONTHS[month] + ' ' + (month + 1) + ' ' + year;
     calNext.disabled = monthStart.getTime() >= new Date(now.getFullYear(), now.getMonth(), 1).getTime();
 
     var frag = document.createDocumentFragment();
@@ -1059,14 +1062,15 @@
       return;
     }
 
+    // Срок на один день меньше: последний день — день перед календарным концом срока.
     var last;
     if (currentUnit === 'months') {
-      last = addMonths(made, num);
+      last = addDays(addMonths(made, num), -1);
     } else if (currentUnit === 'years') {
       // 2,5 года = 30 календарных месяцев; 0,5 года = 6 месяцев.
-      last = addMonths(made, Math.round(num * 12));
+      last = addDays(addMonths(made, Math.round(num * 12)), -1);
     } else {
-      last = addDays(made, num);
+      last = addDays(made, num - 1);
     }
     var left = diffDays(last, now);
 
@@ -1138,7 +1142,62 @@
     save();
   });
 
+  // Свайп по сетке и строке недели: влево — следующий месяц, вправо — предыдущий.
+  // Идёт только явно горизонтальный жест: вертикальный отдаём прокрутке, короткий — тапу.
+  var SWIPE_MIN = 40;
+  var swipe = null;
+  var suppressDayClick = false;
+  var suppressTimer = 0;
+
+  function swipeStart(e) {
+    suppressDayClick = false;
+    clearTimeout(suppressTimer);
+    if (e.touches.length !== 1) { swipe = null; return; }
+    var t = e.touches[0];
+    swipe = { id: t.identifier, x: t.clientX, y: t.clientY };
+  }
+
+  function swipeEnd(e) {
+    if (!swipe) return;
+    var touch = null;
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      if (e.changedTouches[i].identifier === swipe.id) { touch = e.changedTouches[i]; break; }
+    }
+    var start = swipe;
+    swipe = null;
+    if (!touch) return;
+    var dx = touch.clientX - start.x;
+    var dy = touch.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) <= Math.abs(dy)) return;
+
+    // Свайп — не тап: гасим клик, который браузер может прислать после touchend.
+    suppressDayClick = true;
+    clearTimeout(suppressTimer);
+    suppressTimer = setTimeout(function () { suppressDayClick = false; }, 500);
+
+    if (dx < 0) {
+      var now = today();
+      if (calView.getTime() >= new Date(now.getFullYear(), now.getMonth(), 1).getTime()) return;
+      calView = new Date(calView.getFullYear(), calView.getMonth() + 1, 1);
+    } else {
+      calView = new Date(calView.getFullYear(), calView.getMonth() - 1, 1);
+    }
+    renderCalendar(fromISO(dateInput.value));
+  }
+
+  [calGrid, calWeek].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener('touchstart', swipeStart, { passive: true });
+    el.addEventListener('touchend', swipeEnd, { passive: true });
+    el.addEventListener('touchcancel', function () { swipe = null; }, { passive: true });
+  });
+
   calGrid.addEventListener('click', function (e) {
+    if (suppressDayClick) {
+      suppressDayClick = false;
+      clearTimeout(suppressTimer);
+      return;
+    }
     var day = e.target.closest('.cal-day');
     if (!day || day.disabled) return;
     dateInput.value = day.dataset.iso;
